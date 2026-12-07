@@ -889,6 +889,15 @@ static bool32 HandleMoveTargetRedirection(struct BattleCalcValues *cv, enum Move
         return TRUE;
     }
 
+    if (GetConfig(B_COMMANDER) >= GEN_CHAMPIONS
+     && gBattleMons[gBattleStruct->moveTarget[cv->battlerAtk]].volatiles.semiInvulnerable == STATE_COMMANDER
+     && (moveTarget == TARGET_SELECTED || moveTarget == TARGET_SMART || moveTarget == TARGET_RANDOM || cv->moveEffect == EFFECT_REFLECT_DAMAGE)
+     && !IsBattlerAlly(cv->battlerAtk, cv->battlerDef))
+    {
+        gBattleStruct->moveTarget[cv->battlerAtk] = cv->battlerDef = GetPartnerBattler(gBattleStruct->moveTarget[cv->battlerAtk]); // follow me moxie fix
+        return TRUE;
+    }
+
     enum Type moveType = GetBattleMoveType(cv->move);
     enum Ability ability = cv->abilities[cv->battlerDef];
     bool32 currTargetCantAbsorb = ((ability != ABILITY_LIGHTNING_ROD && moveType == TYPE_ELECTRIC)
@@ -1453,6 +1462,14 @@ static enum CancelerResult CancelerMoveEffectFailureTarget(struct BattleCalcValu
         bool32 checkUserFailure = (battlerDef == cv->battlerAtk && moveTarget == TARGET_USER_AND_ALLY);
         if (!checkUserFailure && ShouldSkipFailureCheckOnBattler(battlerDef))
             continue;
+
+        if (GetConfig(B_COMMANDER) >= GEN_CHAMPIONS
+             && battlerDef == GetPartnerBattler(cv->battlerAtk)
+             && gBattleMons[battlerDef].volatiles.semiInvulnerable == STATE_COMMANDER
+             && moveTarget & (TARGET_ALLY | TARGET_SELECTED))
+        {
+            battleScript = BattleScript_ButItFailed;
+        }
 
         switch (cv->moveEffect)
         {
@@ -2170,6 +2187,13 @@ static enum CancelerResult CancelerTargetFailure(struct BattleCalcValues *cv)
             if (ShouldSkipFailureCheckOnBattler(cv->battlerDef))
                 continue;
 
+            if (GetConfig(B_COMMANDER) >= GEN_CHAMPIONS
+                 && gBattleMons[cv->battlerDef].volatiles.semiInvulnerable == STATE_COMMANDER)
+            {
+                AddBattlerMoveResultFlag(cv->battlerDef, MOVE_RESULT_FAILED);
+                continue;
+            }
+
             if (!CanBreakThroughSemiInvulnerablity(cv->battlerAtk, cv->battlerDef, cv->abilities[cv->battlerAtk], cv->abilities[cv->battlerDef], cv->move))
             {
                 AddBattlerMoveResultFlag(cv->battlerDef, MOVE_RESULT_FAILED);
@@ -2318,9 +2342,9 @@ static enum CancelerResult CancelerTargetFailure(struct BattleCalcValues *cv)
     if (IsDoubleBattle())
     {
         if (moveTarget == TARGET_BOTH)
-            gBattleStruct->numSpreadTargets = CountAliveMonsInBattle(BATTLE_ALIVE_EXCEPT_BATTLER_SIDE, gBattlerAttacker);
+            gBattleStruct->numSpreadTargets = CountAliveMonsInBattle(GetConfig(B_COMMANDER) >= GEN_CHAMPIONS ? BATTLE_ALIVE_EXCEPT_COMMANDER_BATTLER_SIDE : BATTLE_ALIVE_EXCEPT_BATTLER_SIDE, gBattlerAttacker);
         else if (moveTarget == TARGET_FOES_AND_ALLY)
-            gBattleStruct->numSpreadTargets = CountAliveMonsInBattle(BATTLE_ALIVE_EXCEPT_BATTLER, gBattlerAttacker);
+            gBattleStruct->numSpreadTargets = CountAliveMonsInBattle(GetConfig(B_COMMANDER) >= GEN_CHAMPIONS ? BATTLE_ALIVE_EXCEPT_COMMANDER_BATTLER : BATTLE_ALIVE_EXCEPT_BATTLER, gBattlerAttacker);
     }
 
     cv->battlerDef = gBattlerTarget;
@@ -2524,6 +2548,9 @@ static bool32 ShouldSkipFRLGAccuracyCheck(void)
 static bool32 CanRedirectToPartner(enum BattlerId battlerAtk, enum BattlerId battlerDef, enum Move move)
 {
     enum BattlerId partner = GetPartnerBattler(battlerDef);
+
+    if (GetConfig(B_COMMANDER) >= GEN_CHAMPIONS && gBattleStruct->battlerState[battlerDef].commandingDondozo == TRUE)
+        return TRUE;
 
     if (GetBattlerMoveTargetType(battlerAtk, move) != TARGET_SMART)
         return FALSE;
