@@ -207,7 +207,6 @@ Input must be of the form (upper << lower) where upper can be up to 7, lower up 
 /* Useful for counting arguments */
 #define PLUS_ONE(...) + 1
 
-
 /* Expands to 'if (true)' if 'cond' can be evaluated at compile-time and
  * evaluates to non-zero; expands to 'if (false)' otherwise.
  *
