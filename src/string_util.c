@@ -984,6 +984,14 @@ static bool32 SB_AppendIntInternal(struct StringBuilder *sb, enum IntPrefix pref
                 reversedDigits[digits] = remValue % 16;
                 remValue /= 16;
                 break;
+            default:
+                assertf(base <= 16, "unsupported base: %d", base)
+                {
+                    return FALSE;
+                }
+                reversedDigits[digits] = remValue % base;
+                remValue /= base;
+                break;
             }
             digits++;
         }
